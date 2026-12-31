@@ -172,6 +172,7 @@ function bind(p){
  const erase=q=>{const a=doc.strokes[p.i],r=4+sz()*4;
   const b=$('#emode').value==='free'?a.flatMap(s=>cutOut(s,q,r)):a.filter(s=>!s.p.some((v,n)=>segDist(q,v,s.p[n+1]||v)<r+s.w/2));
   if(b.length!==a.length||b.some((s,n)=>s!==a[n])){doc.strokes[p.i]=b;paint(p)}};
+ p.abort=()=>{if(id===null)return;if(!pan&&before)doc.strokes[p.i]=before;id=pan=stroke=move=p.loop=null;lz=false;showEr(false);paint(p)};
  const start=q=>{stroke={c:$('#color').value,w:sz()*(tool==='hl'?7:1),hl:tool==='hl',k:tool,p:[q]};doc.strokes[p.i].push(stroke);paint(p)};
  p.ink.onpointerdown=e=>{
   if(!p.ready)return;
@@ -213,7 +214,7 @@ function step(from,to,key){unselect();const a=from.pop();if(!a)return;to.push(a)
 $('#undo').onclick=()=>step(undo,redo,'before');$('#redo').onclick=()=>step(redo,undo,'after');
 const cols={pen:'#1446a0',fountain:'#111111',pencil:'#555555',hl:'#ffd400'};
 document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{
- if(b.dataset.t===tool){$('#colors').hidden=true;if(tool in sizes){$('#pop').hidden=!$('#pop').hidden;dot()}return}
+ if(b.dataset.t===tool){$('#colors').hidden=true;if(tool in sizes){$('#pop').hidden=!$('#pop').hidden;dot();place($('#pop'),b)}return}
  if(cols[tool])cols[tool]=$('#color').value;unselect();
  tool=b.dataset.t;document.querySelectorAll('[data-t]').forEach(x=>x.classList.toggle('on',x===b));
  if(cols[tool])$('#color').value=cols[tool];
@@ -300,12 +301,14 @@ function ribbon(i,after){const r=document.createElement('button'),set=()=>{const
  r.innerHTML='<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>';set();
  r.onclick=()=>{const m=doc.marks||[];doc.marks=m.includes(i)?m.filter(x=>x!==i):[...m,i].sort((a,b)=>a-b);persist();set();after?.()};return r}
 function showMarks(){panel.textContent='';const m=doc.marks||[];if(!m.length)panel.textContent='No bookmarks yet. Open page previews and tap a ribbon.';
- for(const i of m){const w=document.createElement('div'),b=document.createElement('button');w.className='thumb';b.className='hit';b.textContent='Page '+(i+1);b.onclick=()=>{go(i);closePanel()};w.append(b,ribbon(i,showMarks));panel.append(w)}}
+ for(const i of m){const w=document.createElement('div'),b=document.createElement('button');w.className='thumb';b.className='mini';b.append('Page '+(i+1));b.onclick=()=>{go(i);closePanel()};w.append(b,ribbon(i,showMarks));panel.append(w);if(pdf)preview(b,i)}}
+async function preview(el,i){const mine=job,pg=await pdf.getPage(i+1),v=pg.getViewport({scale:180/pg.getViewport({scale:1}).width}),c=document.createElement('canvas');if(mine!==job||!el.isConnected)return;c.width=v.width;c.height=v.height;el.prepend(c);pg.render({canvasContext:c.getContext('2d'),viewport:v})}
 $('#marks').onclick=()=>{if(openPanel('marks'))showMarks()};
 function swatch(){$('#sw').style.background=$('#color').value}
 for(const c of ['#111111','#1446a0','#0a7cff','#00a67e','#e5243b','#ff7a00','#8b3fd9','#ff4fa3','#ffd400','#7ee081','#7fdcff','#ffffff']){const b=document.createElement('button');b.style.background=c;b.ariaLabel=c;b.onclick=()=>{$('#color').value=c;swatch();$('#colors').hidden=true};$('#colors').prepend(b)}
 $('#color').oninput=swatch;swatch();
-$('#sw').onclick=()=>{$('#pop').hidden=true;$('#colors').hidden=!$('#colors').hidden};
+$('#sw').onclick=()=>{$('#pop').hidden=true;$('#colors').hidden=!$('#colors').hidden;place($('#colors'),$('#sw'))};
+function place(el,btn){if(el.hidden)return;const r=btn.getBoundingClientRect(),w=el.offsetWidth;el.style.top=r.bottom+10+'px';el.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2))+'px'}
 $('#size').oninput=e=>{sizes[tool]=+e.target.value;$('#pct').textContent=e.target.value+'%';dot()};
 function dot(){const d=$('#dot'),v=+$('#size').value;d.style.width=d.style.height=v+'%';d.style.background=tool==='er'?'#bbb':$('#color').value}
 viewer.addEventListener('pointerdown',e=>{if($('#pop').hidden&&$('#colors').hidden)return;$('#pop').hidden=$('#colors').hidden=true;e.stopPropagation();e.preventDefault()},true);
@@ -315,3 +318,27 @@ viewer.addEventListener('scroll',()=>{num.style.top=parseFloat(sb.style.top)+14+
 $('#back').addEventListener('click',()=>$('#pop').hidden=$('#colors').hidden=true);
 Object.assign(ICONS,{marks:'M6 3h12v18l-6-4-6 4z',laser:'M4 20L14 10M17 3v3M21 7h-3M20 3l-2 2M13 9l2 2'});
 document.querySelectorAll('[data-i]').forEach(b=>b.innerHTML='<svg viewBox="0 0 24 24"><path d="'+ICONS[b.dataset.i]+'"/></svg>');
+
+let pinch=null,penDown=false;
+for(const t of ['pointerdown','pointerup','pointercancel'])addEventListener(t,e=>{if(e.pointerType==='pen')penDown=t==='pointerdown'},true);
+const spread=t=>({d:Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY),x:(t[0].clientX+t[1].clientX)/2,y:(t[0].clientY+t[1].clientY)/2});
+viewer.addEventListener('touchstart',e=>{
+ if(e.touches.length!==2||penDown||!pages.length)return;
+ pages.forEach(p=>p.abort());const a=spread(e.touches);
+ const i=pages.findIndex(p=>p.el.getBoundingClientRect().bottom>a.y),n=i<0?pages.length-1:i,r=pages[n].el.getBoundingClientRect();
+ const near=pages.slice(Math.max(0,n-3),n+4);
+ for(const p of near){const q=p.el.getBoundingClientRect();p.el.style.transformOrigin=(a.x-q.left)+'px '+(a.y-q.top)+'px'}
+ pinch={d:a.d,x:a.x,y:a.y,f:1,n,fx:(a.x-r.left)/r.width,fy:(a.y-r.top)/r.height,near};
+},{passive:true});
+viewer.addEventListener('touchmove',e=>{
+ if(!pinch||e.touches.length<2)return;e.preventDefault();const a=spread(e.touches);
+ pinch.f=Math.max(.5/zoom,Math.min(4/zoom,a.d/pinch.d));pinch.mx=a.x;pinch.my=a.y;
+ for(const p of pinch.near)p.el.style.transform='translate('+(a.x-pinch.x)+'px,'+(a.y-pinch.y)+'px) scale('+pinch.f+')';
+},{passive:false});
+async function pinchEnd(e){
+ if(!pinch||e.touches.length>1)return;const g=pinch;pinch=null;
+ zoom*=g.f;await layout();const el=pages[g.n].el,r=viewer.getBoundingClientRect();
+ viewer.scrollTop=el.offsetTop+g.fy*el.offsetHeight-((g.my??g.y)-r.top);
+ viewer.scrollLeft=el.offsetLeft+g.fx*el.offsetWidth-((g.mx??g.x)-r.left);
+}
+viewer.addEventListener('touchend',pinchEnd);viewer.addEventListener('touchcancel',pinchEnd);
