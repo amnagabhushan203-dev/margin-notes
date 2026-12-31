@@ -2,39 +2,53 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Margin Notes</title>
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png">
-<meta name="theme-color" content="#1f3a5f">
+<meta name="theme-color" content="#4f46e5">
 <style>
-:root{--bar:#1f3a5f;--desk:#d9dee5;--ink:#17202b;--card:#fff;--mark:#ffd84d}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;--desk:#1b2028;--ink:#e8edf3;--card:#28303b}}
+:root{color-scheme:dark;--bar:#161618;--card:#2a2a2d;--accent:#0a7cff}
 *{box-sizing:border-box}html,body{margin:0;height:100%}
-body{font:16px system-ui,sans-serif;background:var(--desk);color:var(--ink);display:flex;flex-direction:column}
-header{background:var(--bar);color:#fff;padding:calc(8px + env(safe-area-inset-top)) 8px 8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-button,select,.btn{font:inherit;border:0;border-radius:6px;padding:9px 12px;background:#ffffff22;color:inherit;cursor:pointer}
-select option{color:#000}button.on{background:var(--mark);color:#000}
-input[type=color]{width:40px;height:36px;border:0;background:none}
-main{position:relative;flex:1;overflow:auto;padding:12px}
-#library button,#library .btn{background:var(--card)}
-.row{display:flex;gap:8px;margin:0 0 8px}.row .open{flex:1;text-align:left;border-left:6px solid var(--mark)}
-.open img{width:36px;vertical-align:middle;margin-right:10px}
+body{font:15px system-ui,sans-serif;background:#1c1c1e;color:#f2f2f4;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+button,select,.btn{font:inherit;border:0;background:none;color:inherit;cursor:pointer;padding:8px;border-radius:10px}
+button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+button.on,.side button.on{background:var(--accent);color:#fff}
+[hidden]{display:none!important}
+#library{flex:1;display:flex;min-height:0}
+.side{width:230px;background:#000;padding:16px 10px;overflow:auto}
+.side button{display:flex;justify-content:space-between;width:100%;text-align:left;padding:13px}
+.content{flex:1;overflow:auto;padding:16px 20px}
+.top{display:flex;gap:8px;align-items:center}.top h1{flex:1;margin:0}
+#search{font:inherit;padding:9px 14px;border:0;border-radius:10px;background:var(--card);color:inherit;width:180px}
+summary{list-style:none;cursor:pointer;color:var(--accent);font-size:24px;padding:4px 10px}
+details{position:relative}
+.menu{position:absolute;right:0;z-index:5;background:#3a3a3e;border-radius:12px;padding:6px;white-space:nowrap}
+.menu>*{display:block;width:100%;text-align:left;font:inherit;padding:10px 14px}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:18px;margin-top:18px}
+.row{background:var(--card);border-radius:12px;padding:8px;min-width:0}
+.open{display:block;width:100%;padding:0;text-align:left;font-weight:600;overflow-wrap:anywhere}
+.open img,.cover{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px;background:#fff;margin-bottom:8px}
+.meta{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#aaa}
+.meta summary{font-size:18px}
+#tabs{display:flex;background:#000;overflow-x:auto;flex:none}
+.tab{display:flex;flex:none;align-items:center;border-radius:10px 10px 0 0;color:#aaa}
+.tab.cur{background:var(--card);color:#fff}
+.tab button{white-space:nowrap;max-width:170px;overflow:hidden;text-overflow:ellipsis}
+#tools{position:relative;z-index:3}
+.bars{position:absolute;top:8px;left:8px;right:8px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;pointer-events:none}
+.pill{display:flex;flex-wrap:wrap;align-items:center;background:var(--bar);border-radius:26px;padding:3px 10px;pointer-events:auto;box-shadow:0 4px 14px #0006}
+input[type=color]{width:34px;height:34px;border:0;padding:0;background:none}select option{color:#000}
+#viewer{position:relative;flex:1;overflow:auto;padding:66px 12px 12px;background:#111}
 .page{position:relative;margin:0 auto 12px;background:#fff}
-.page canvas{position:absolute;inset:0;width:100%;height:100%}
-.ink{touch-action:none}[hidden]{display:none!important}
+.page canvas{position:absolute;inset:0;width:100%;height:100%}.ink{touch-action:none}
+@media(max-width:600px){.side{width:120px}#search{width:100px}#viewer{padding-top:120px}}
 </style></head><body>
-<header id="home"><strong style="flex:1">Margin Notes</strong></header>
-<header id="tools" hidden>
-<button id="back">Library</button>
-<button data-t="pen" class="on">Pen</button><button data-t="hl">Highlight</button><button data-t="er">Erase</button>
-<input type="color" id="color" value="#1446a0" aria-label="Colour">
-<select id="size" aria-label="Thickness"><option value="1">Fine</option><option value="2" selected>Medium</option><option value="4">Thick</option></select>
-<button id="goto">Page</button><button id="undo">Undo</button><button id="redo">Redo</button>
-<button id="out" aria-label="Zoom out">−</button><button id="in" aria-label="Zoom in">+</button>
-<button id="finger">Finger draws</button><button id="add">Add page</button><button id="save">Export PDF</button>
-</header>
-<main id="library">
-<p><label class="btn">Import PDF<input type="file" id="file" accept="application/pdf" multiple hidden></label>
-<button data-new="blank">New blank</button> <button data-new="ruled">New ruled</button> <button data-new="grid">New grid</button></p>
-<p><input type="search" id="search" placeholder="Search by title or folder" style="font:inherit;padding:9px;width:100%"></p>
-<div id="list"></div></main>
+<div id="home" hidden></div>
+<div id="tools" hidden><nav id="tabs"></nav><div class="bars">
+<div class="pill"><button id="back" data-i="back" title="Library" aria-label="Library"></button><button id="undo" data-i="undo" title="Undo" aria-label="Undo"></button><button id="redo" data-i="redo" title="Redo" aria-label="Redo"></button><button id="goto">Page</button><button id="add" data-i="plus" title="Add page" aria-label="Add page"></button><button id="out" data-i="minus" title="Zoom out" aria-label="Zoom out"></button><button id="in" data-i="zoom" title="Zoom in" aria-label="Zoom in"></button><button id="save" data-i="share" title="Export PDF" aria-label="Export PDF"></button></div>
+<div class="pill"><button data-t="pen" class="on" data-i="pen" title="Pen" aria-label="Pen"></button><button data-t="hl" data-i="hl" title="Highlighter" aria-label="Highlighter"></button><button data-t="er" data-i="er" title="Eraser" aria-label="Eraser"></button><button id="finger" data-i="finger" title="Finger draws" aria-label="Finger draws"></button>
+<input type="color" id="color" value="#1446a0" aria-label="Colour"><select id="size" aria-label="Thickness"><option value="1">Fine</option><option value="2" selected>Medium</option><option value="4">Thick</option></select></div></div></div>
+<main id="library"><aside class="side" id="side"></aside><section class="content">
+<div class="top"><h1 id="title">All books</h1><input type="search" id="search" placeholder="Search">
+<details id="new"><summary aria-label="Add">+</summary><div class="menu"><label class="btn">Import PDF<input type="file" id="file" accept="application/pdf" multiple hidden></label><button data-new="blank">Blank notebook</button><button data-new="ruled">Ruled notebook</button><button data-new="grid">Grid notebook</button></div></details></div>
+<div id="list"></div></section></main>
 <main id="viewer" hidden></main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
