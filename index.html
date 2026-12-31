@@ -32,24 +32,30 @@ details{position:relative}
 .tab.cur{background:var(--card);color:#fff}
 .tab button{white-space:nowrap;max-width:170px;overflow:hidden;text-overflow:ellipsis}
 #tools{position:relative;z-index:3}
-.bars{position:absolute;top:8px;left:8px;right:8px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;pointer-events:none}
+.bars{position:absolute;top:calc(100% + 6px);left:8px;right:8px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;pointer-events:none}
 .pill{display:flex;flex-wrap:wrap;align-items:center;background:var(--bar);border-radius:26px;padding:3px 10px;pointer-events:auto;box-shadow:0 4px 14px #0006}
 input[type=color]{width:34px;height:34px;border:0;padding:0;background:none}select option{color:#000}
 #viewer{position:relative;flex:1;overflow:auto;padding:66px 12px 12px;background:#111}
 .page{position:relative;margin:0 auto 12px;background:#fff}
 .page canvas{position:absolute;inset:0;width:100%;height:100%}.ink{touch-action:none}
 @media(max-width:600px){.side{width:120px}#search{width:100px}#viewer{padding-top:120px}}
+#panel{position:fixed;left:0;bottom:0;width:240px;overflow:auto;background:#161618;padding:10px;z-index:4}
+#panel input{width:100%;font:inherit;padding:10px;border-radius:10px;border:0}
+.mini{display:block;width:100%;text-align:center}.mini canvas{display:block;margin:0 auto 4px;max-width:100%}
+.hit{display:block;width:100%;text-align:left;font-size:13px}
+#sb{position:fixed;right:2px;width:14px;height:56px;border-radius:8px;background:#0a7cffcc;touch-action:none;z-index:4}
 </style></head><body>
 <div id="home" hidden></div>
 <div id="tools" hidden><nav id="tabs"></nav><div class="bars">
-<div class="pill"><button id="back" data-i="back" title="Library" aria-label="Library"></button><button id="undo" data-i="undo" title="Undo" aria-label="Undo"></button><button id="redo" data-i="redo" title="Redo" aria-label="Redo"></button><button id="goto">Page</button><button id="add" data-i="plus" title="Add page" aria-label="Add page"></button><button id="out" data-i="minus" title="Zoom out" aria-label="Zoom out"></button><button id="in" data-i="zoom" title="Zoom in" aria-label="Zoom in"></button><button id="save" data-i="share" title="Export PDF" aria-label="Export PDF"></button></div>
-<div class="pill"><button data-t="pen" class="on" data-i="pen" title="Pen" aria-label="Pen"></button><button data-t="hl" data-i="hl" title="Highlighter" aria-label="Highlighter"></button><button data-t="er" data-i="er" title="Eraser" aria-label="Eraser"></button><button id="finger" data-i="finger" title="Finger draws" aria-label="Finger draws"></button>
+<div class="pill"><button id="back" data-i="back" title="Library" aria-label="Library"></button><button id="undo" data-i="undo" title="Undo" aria-label="Undo"></button><button id="redo" data-i="redo" title="Redo" aria-label="Redo"></button><button id="pages" data-i="pages" title="Page previews" aria-label="Page previews"></button><button id="find" data-i="find" title="Search text" aria-label="Search text"></button><button id="goto">Page</button><button id="add" data-i="plus" title="Add page" aria-label="Add page"></button><button id="out" data-i="minus" title="Zoom out" aria-label="Zoom out"></button><button id="in" data-i="zoom" title="Zoom in" aria-label="Zoom in"></button><button id="save" data-i="share" title="Export PDF" aria-label="Export PDF"></button></div>
+<div class="pill"><button data-t="pen" class="on" data-i="pen" title="Pen" aria-label="Pen"></button><button data-t="fountain" data-i="fountain" title="Fountain pen" aria-label="Fountain pen"></button><button data-t="pencil" data-i="pencil" title="Pencil" aria-label="Pencil"></button><button data-t="hl" data-i="hl" title="Highlighter" aria-label="Highlighter"></button><button data-t="er" data-i="er" title="Eraser" aria-label="Eraser"></button><button data-t="lasso" data-i="lasso" title="Lasso" aria-label="Lasso"></button><button id="del" data-i="trash" hidden title="Delete selection" aria-label="Delete selection"></button><select id="emode" aria-label="Eraser type" hidden><option value="stroke">Stroke eraser</option><option value="free">Free eraser</option></select><button id="finger" data-i="finger" title="Finger draws" aria-label="Finger draws"></button>
 <input type="color" id="color" value="#1446a0" aria-label="Colour"><select id="size" aria-label="Thickness"><option value="1">Fine</option><option value="2" selected>Medium</option><option value="4">Thick</option></select></div></div></div>
 <main id="library"><aside class="side" id="side"></aside><section class="content">
 <div class="top"><h1 id="title">All books</h1><input type="search" id="search" placeholder="Search">
 <details id="new"><summary aria-label="Add">+</summary><div class="menu"><label class="btn">Import PDF<input type="file" id="file" accept="application/pdf" multiple hidden></label><button data-new="blank">Blank notebook</button><button data-new="ruled">Ruled notebook</button><button data-new="grid">Grid notebook</button></div></details></div>
 <div id="list"></div></section></main>
 <main id="viewer" hidden></main>
+<aside id="panel" hidden></aside><div id="sb" hidden></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <script src="app.js"></script></body></html>
