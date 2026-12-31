@@ -1,5 +1,5 @@
 const C='margin-v2',CDN='https://cdnjs.cloudflare.com/ajax/libs/';
-const FILES=['./','index.html','app.js','manifest.json','icon-192.png','icon-512.png',CDN+'pdf.js/3.11.174/pdf.min.js',CDN+'pdf.js/3.11.174/pdf.worker.min.js',CDN+'pdf-lib/1.17.1/pdf-lib.min.js'];
+const FILES=['./','index.html','app.js','extra.js','theme.css','manifest.json','icon-192.png','icon-512.png',CDN+'pdf.js/3.11.174/pdf.min.js',CDN+'pdf.js/3.11.174/pdf.worker.min.js',CDN+'pdf-lib/1.17.1/pdf-lib.min.js'];
 self.oninstall=e=>e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)).then(()=>skipWaiting()));
 self.onactivate=e=>e.waitUntil(clients.claim());
 self.onfetch=e=>{
