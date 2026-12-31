@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s), viewer=$('#viewer'), A4=[595,842];
 pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-let db,doc,pdf,tool='pen',zoom=1,finger=false,undo=[],redo=[],io,pages=[];
+let db,doc,pdf,tool='pen',zoom=1,finger=true,undo=[],redo=[],io,pages=[];
 const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const store=(m,n='docs')=>db.transaction(n,m).objectStore(n);
 const put=d=>req(store('readwrite').put(d));
@@ -15,7 +15,7 @@ async function init(){
  };
  db=await req(o);navigator.storage?.persist?.();list();
 }
-let cat=null,tabs=[];
+let cat=null,tabs=[];try{tabs=JSON.parse(localStorage.tabs)||[]}catch{}
 async function list(){
  const every=(await req(store('readonly').getAll())).sort((a,b)=>b.id-a.id),all=every.filter(d=>!d.deleted),bin=every.filter(d=>d.deleted),q=$('#search').value.toLowerCase();
  const side=$('#side'),el=$('#list'),folders=[...new Set(all.map(d=>d.folder).filter(Boolean))].sort();
@@ -57,6 +57,8 @@ function drawTabs(){
   x.onclick=()=>{const i=tabs.indexOf(t);tabs.splice(i,1);if(t.id!==doc.id)return drawTabs();tabs.length?switchTo(tabs[Math.max(0,i-1)].id):$('#back').click()};
   w.append(x,b);n.append(w);
  }
+ const more=document.createElement('button');more.textContent='+';more.ariaLabel='Open another book';more.onclick=()=>$('#back').click();n.append(more);
+ try{localStorage.tabs=JSON.stringify(tabs)}catch{}
 }
 async function switchTo(id){if(id!==doc.id)open(await req(store('readonly').get(id)))}
 $('#search').oninput=list;
@@ -147,23 +149,40 @@ function cutOut(s,q,r){
  const out=[];let run=[];for(const v of [...pts,null]){if(v&&keep(v))run.push(v);else{if(run.length>1)out.push({...s,p:run});run=[]}}return out;
 }
 function segDist([x,y],[ax,ay],[bx,by]){const dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-ax-t*dx,y-ay-t*dy)}
-const held=e=>e.pointerType==='pen'&&!!(e.buttons&34);
+let sbtn=false,chosen=false,trail=[],anim=0;
+const held=e=>e.pointerType==='pen'&&(sbtn||!!(e.buttons&34));
+for(const t of ['pointerdown','pointermove','pointerup','pointercancel'])addEventListener(t,e=>{
+ if(e.pointerType!=='pen')return;const was=sbtn,on=!!(e.buttons&34)||(t==='pointerdown'&&(e.button===2||e.button===5));
+ if(t==='pointerdown'){sbtn=on;if(!chosen){finger=false;$('#finger').classList.remove('on')}}else if(t!=='pointermove')sbtn=false;else if(on)sbtn=true;else if(!e.buttons)sbtn=false;
+ if(sbtn&&!was){const m=$('#toast');m.hidden=false;clearTimeout(m.t);m.t=setTimeout(()=>m.hidden=true,900)}
+},true);
+const sizes={pen:25,fountain:30,pencil:20,hl:30,er:30},sz=()=>Math.max(.3,$('#size').value*.08);
+function laser(e,first){trail.push({x:e.clientX,y:e.clientY,t:performance.now(),first});if(!anim)anim=requestAnimationFrame(glow)}
+function glow(now){
+ const c=$('#laser');c.width=innerWidth;c.height=innerHeight;const g=c.getContext('2d');trail=trail.filter(v=>now-v.t<900);
+ g.lineCap='round';g.strokeStyle='#ff2d2d';g.shadowColor='#f00';g.shadowBlur=12;g.lineWidth=5;
+ trail.forEach((v,n)=>{const a=n&&!v.first?trail[n-1]:v;g.globalAlpha=1-(now-v.t)/900;g.beginPath();g.moveTo(a.x,a.y);g.lineTo(v.x+.1,v.y);g.stroke()});
+ anim=trail.length?requestAnimationFrame(glow):0;
+}
 const showEr=on=>document.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===(on?'er':tool)));
 viewer.oncontextmenu=e=>e.preventDefault();
 function bind(p){
- let id=null,before,stroke,pan,move;
+ let id=null,before,stroke,pan,move,last,lz;
  const pt=e=>{const r=p.ink.getBoundingClientRect();return[(e.clientX-r.left)/p.s,(e.clientY-r.top)/p.s,e.pressure||.5]};
- const erase=q=>{const a=doc.strokes[p.i],r=4+$('#size').value*4;
+ const erase=q=>{const a=doc.strokes[p.i],r=4+sz()*4;
   const b=$('#emode').value==='free'?a.flatMap(s=>cutOut(s,q,r)):a.filter(s=>!s.p.some((v,n)=>segDist(q,v,s.p[n+1]||v)<r+s.w/2));
   if(b.length!==a.length||b.some((s,n)=>s!==a[n])){doc.strokes[p.i]=b;paint(p)}};
- const start=q=>{stroke={c:$('#color').value,w:$('#size').value*(tool==='hl'?7:1),hl:tool==='hl',k:tool,p:[q]};doc.strokes[p.i].push(stroke);paint(p)};
+ const start=q=>{stroke={c:$('#color').value,w:sz()*(tool==='hl'?7:1),hl:tool==='hl',k:tool,p:[q]};doc.strokes[p.i].push(stroke);paint(p)};
  p.ink.onpointerdown=e=>{
   if(!p.ready)return;
-  if(id!==null){if(e.pointerType!=='pen')return;pan=null}
+  $('#pop').hidden=$('#colors').hidden=true;
+  if(id!==null){if(e.pointerType==='touch'&&finger&&!pan){doc.strokes[p.i]=before;stroke=move=p.loop=null;lz=false;paint(p);pan=last;return}if(e.pointerType!=='pen')return;pan=null}
+  last=[e.clientX,e.clientY];lz=false;
   id=e.pointerId;p.ink.setPointerCapture(id);
   if(e.pointerType==='touch'&&!finger){pan=[e.clientX,e.clientY];return}
   pan=null;stroke=move=null;before=(doc.strokes[p.i]||[]).slice();doc.strokes[p.i]=before.slice();
   const q=pt(e);
+  if(tool==='laser'&&!held(e)){lz=true;return laser(e,true)}
   if(tool==='lasso'&&!held(e)){
    if(sel?.p===p){const [a,b,c,d]=box(sel.set);if(q[0]>=a&&q[0]<=c&&q[1]>=b&&q[1]<=d){move=q;return}}
    unselect();p.loop=[q];return;
@@ -175,11 +194,12 @@ function bind(p){
   if(e.pointerType==='pen')showEr(held(e));
   if(e.pointerId!==id)return;
   if(pan){viewer.scrollBy(pan[0]-e.clientX,pan[1]-e.clientY);pan=[e.clientX,e.clientY];return}
+  last=[e.clientX,e.clientY];if(lz)return laser(e);
   const q=pt(e);
   if(move){const dx=q[0]-move[0],dy=q[1]-move[1];move=q;const map=new Map(sel.set.map(s=>[s,{...s,p:s.p.map(([x,y,f])=>[x+dx,y+dy,f])}]));doc.strokes[p.i]=doc.strokes[p.i].map(s=>map.get(s)||s);sel.set=[...map.values()]}
   else if(p.loop)p.loop.push(q);
   else if(tool==='er'||held(e)){stroke=null;return erase(q)}
-  else if(!stroke){if(tool!=='lasso')start(q)}
+  else if(!stroke){if(tool!=='lasso'&&tool!=='laser')start(q)}
   else for(const c of (e.getCoalescedEvents?.().length?e.getCoalescedEvents():[e]))stroke.p.push(pt(c));
   paint(p);
  };
@@ -193,11 +213,14 @@ function step(from,to,key){unselect();const a=from.pop();if(!a)return;to.push(a)
 $('#undo').onclick=()=>step(undo,redo,'before');$('#redo').onclick=()=>step(redo,undo,'after');
 const cols={pen:'#1446a0',fountain:'#111111',pencil:'#555555',hl:'#ffd400'};
 document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{
+ if(b.dataset.t===tool){$('#colors').hidden=true;if(tool in sizes){$('#pop').hidden=!$('#pop').hidden;dot()}return}
  if(cols[tool])cols[tool]=$('#color').value;unselect();
  tool=b.dataset.t;document.querySelectorAll('[data-t]').forEach(x=>x.classList.toggle('on',x===b));
- if(cols[tool])$('#color').value=cols[tool];$('#emode').hidden=tool!=='er';fit();
+ if(cols[tool])$('#color').value=cols[tool];
+ $('#colors').hidden=true;$('#pop').hidden=true;$('#emode').hidden=tool!=='er';
+ if(tool in sizes){$('#size').value=sizes[tool];$('#pct').textContent=sizes[tool]+'%'}swatch();fit();
 });
-$('#finger').onclick=e=>{finger=!finger;e.target.classList.toggle('on',finger)};
+$('#finger').onclick=e=>{chosen=true;finger=!finger;e.currentTarget.classList.toggle('on',finger)};
 const rezoom=async z=>{const i=current();zoom=z;await layout();go(i)};
 $('#in').onclick=()=>rezoom(Math.min(3,zoom*1.25));$('#out').onclick=()=>rezoom(Math.max(.5,zoom/1.25));
 $('#add').onclick=async()=>{doc.count++;await persist();await layout();viewer.scrollTop=viewer.scrollHeight};
@@ -240,7 +263,7 @@ $('#pages').onclick=()=>{
  if(!openPanel('pages'))return;const mine=job;
  thumbs=new IntersectionObserver(es=>es.forEach(async e=>{const el=e.target;if(!e.isIntersecting||el.done||!pdf)return;el.done=true;const pg=await pdf.getPage(+el.dataset.n),v=pg.getViewport({scale:110/pg.getViewport({scale:1}).width}),c=document.createElement('canvas');if(mine!==job)return;c.width=v.width;c.height=v.height;el.prepend(c);pg.render({canvasContext:c.getContext('2d'),viewport:v})}),{root:panel,rootMargin:'300px'});
  const now=current();
- for(let i=0;i<pages.length;i++){const b=document.createElement('button');b.className='mini'+(i===now?' on':'');b.dataset.n=i+1;b.append(String(i+1));b.onclick=()=>{go(i);closePanel()};panel.append(b);thumbs.observe(b)}
+ for(let i=0;i<pages.length;i++){const b=document.createElement('button');b.className='mini'+(i===now?' on':'');b.dataset.n=i+1;b.append(String(i+1));b.onclick=()=>{go(i);closePanel()};const w=document.createElement('div');w.className='thumb';w.append(b,ribbon(i));panel.append(w);thumbs.observe(b)}
  panel.children[now]?.scrollIntoView({block:'center'});
 };
 function mark(pg,g,k){
@@ -264,11 +287,31 @@ $('#find').onclick=()=>{
  };
 };
 const sb=$('#sb');let hide,drag=false;
-function bar(){const r=viewer.getBoundingClientRect(),m=viewer.scrollHeight-viewer.clientHeight;if(viewer.hidden||m<=0)return;sb.hidden=false;sb.style.top=r.top+(r.height-56)*viewer.scrollTop/m+'px';clearTimeout(hide);if(!drag)hide=setTimeout(()=>sb.hidden=true,1300)}
+function bar(){const r=viewer.getBoundingClientRect(),m=viewer.scrollHeight-viewer.clientHeight;if(viewer.hidden||m<=0)return;sb.hidden=false;sb.style.top=r.top+(r.height-56)*viewer.scrollTop/m+'px';clearTimeout(hide);if(!drag)hide=setTimeout(()=>sb.hidden=true,2000)}
 viewer.addEventListener('scroll',bar);
 sb.onpointerdown=e=>{drag=true;sb.setPointerCapture(e.pointerId);bar()};
 sb.onpointermove=e=>{if(!drag)return;const r=viewer.getBoundingClientRect();viewer.scrollTop=(e.clientY-r.top-28)/(r.height-56)*(viewer.scrollHeight-viewer.clientHeight)};
 sb.onpointerup=sb.onpointercancel=()=>{drag=false;bar()};
 $('#back').addEventListener('click',()=>sb.hidden=true);
 Object.assign(ICONS,{pages:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',find:'M11 4a7 7 0 100 14 7 7 0 000-14M16 16l5 5',fountain:'M12 3l6 9-4 8h-4l-4-8zM12 3v9',pencil:'M4 20l2-6L16 4l4 4-10 10zM14 6l4 4',lasso:'M12 4c5 0 9 2 9 6s-4 6-9 6-9-2-9-6 4-6 9-6M7 15c-2 2 0 4-2 6',trash:'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14'});
+document.querySelectorAll('[data-i]').forEach(b=>b.innerHTML='<svg viewBox="0 0 24 24"><path d="'+ICONS[b.dataset.i]+'"/></svg>');
+
+function ribbon(i,after){const r=document.createElement('button'),set=()=>{const on=(doc.marks||[]).includes(i);r.className='mark'+(on?' lit':'');r.ariaLabel=on?'Bookmarked. Tap to remove':'Bookmark page'};
+ r.innerHTML='<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>';set();
+ r.onclick=()=>{const m=doc.marks||[];doc.marks=m.includes(i)?m.filter(x=>x!==i):[...m,i].sort((a,b)=>a-b);persist();set();after?.()};return r}
+function showMarks(){panel.textContent='';const m=doc.marks||[];if(!m.length)panel.textContent='No bookmarks yet. Open page previews and tap a ribbon.';
+ for(const i of m){const w=document.createElement('div'),b=document.createElement('button');w.className='thumb';b.className='hit';b.textContent='Page '+(i+1);b.onclick=()=>{go(i);closePanel()};w.append(b,ribbon(i,showMarks));panel.append(w)}}
+$('#marks').onclick=()=>{if(openPanel('marks'))showMarks()};
+function swatch(){$('#sw').style.background=$('#color').value}
+for(const c of ['#111111','#1446a0','#0a7cff','#00a67e','#e5243b','#ff7a00','#8b3fd9','#ff4fa3','#ffd400','#7ee081','#7fdcff','#ffffff']){const b=document.createElement('button');b.style.background=c;b.ariaLabel=c;b.onclick=()=>{$('#color').value=c;swatch();$('#colors').hidden=true};$('#colors').prepend(b)}
+$('#color').oninput=swatch;swatch();
+$('#sw').onclick=()=>{$('#pop').hidden=true;$('#colors').hidden=!$('#colors').hidden};
+$('#size').oninput=e=>{sizes[tool]=+e.target.value;$('#pct').textContent=e.target.value+'%';dot()};
+function dot(){const d=$('#dot'),v=+$('#size').value;d.style.width=d.style.height=v+'%';d.style.background=tool==='er'?'#bbb':$('#color').value}
+viewer.addEventListener('pointerdown',e=>{if($('#pop').hidden&&$('#colors').hidden)return;$('#pop').hidden=$('#colors').hidden=true;e.stopPropagation();e.preventDefault()},true);
+const num=$('#sbn');
+new MutationObserver(()=>num.hidden=sb.hidden).observe(sb,{attributes:true,attributeFilter:['hidden']});
+viewer.addEventListener('scroll',()=>{num.style.top=parseFloat(sb.style.top)+14+'px';num.textContent=(current()+1)+' / '+pages.length});
+$('#back').addEventListener('click',()=>$('#pop').hidden=$('#colors').hidden=true);
+Object.assign(ICONS,{marks:'M6 3h12v18l-6-4-6 4z',laser:'M4 20L14 10M17 3v3M21 7h-3M20 3l-2 2M13 9l2 2'});
 document.querySelectorAll('[data-i]').forEach(b=>b.innerHTML='<svg viewBox="0 0 24 24"><path d="'+ICONS[b.dataset.i]+'"/></svg>');
