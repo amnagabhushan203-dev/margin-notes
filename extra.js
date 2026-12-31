@@ -9,7 +9,7 @@ $('#library').innerHTML=`<div id="drawer" hidden></div><section class="content">
 <input type="file" id="file" accept="application/pdf" multiple hidden><input type="file" id="img" accept="image/*" hidden><nav id="nav"></nav>`;
 $('#file').onchange=importPdf;$('#search').oninput=()=>list();
 const nb=type=>create({name:'Note '+new Date().toLocaleDateString(),type,count:1});
-for(const [t,f] of [['📝 New Note',()=>nb('ruled')],['📕 Import PDF',()=>$('#file').click()],['🖼️ Import Image',()=>pickImage(true)],['▦ Grid Note',()=>nb('grid')]])$('#quick').append(btn(t,f));
+for(const [t,f] of [['📝\nNew Note',()=>nb('ruled')],['📕\nImport PDF',()=>$('#file').click()],['🖼️\nImport Image',()=>pickImage(true)],['🗂️\nGrid Note',()=>nb('grid')]])$('#quick').append(btn(t,f));
 const go2=v=>{view=v;$('#drawer').hidden=true;list()};
 $('#menu').onclick=()=>$('#drawer').hidden=!$('#drawer').hidden;
 for(const [t,v] of [['⌂ Home','home'],['▦ Browse','all'],['☑ To-Dos','todo'],['⚙ Settings','set']]){const b=btn(t,()=>go2(v));b.dataset.v=v;$('#nav').append(b)}
@@ -41,7 +41,7 @@ list=async function(){
  if(view==='fav')return grid('Favourites',live.filter(d=>d.fav));
  if(view.startsWith('f:'))return grid(view.slice(2),live.filter(d=>d.folder===view.slice(2)));
  if(view==='home'){
-  if(folders.length){const r=h('div','books');folders.forEach((f,i)=>{const b=btn('📁 '+f+' · '+live.filter(d=>d.folder===f).length,()=>go2('f:'+f));b.style.borderBottomColor=['#a080f8','#6c9cff','#86d993','#f5c46b'][i%4];r.append(b)});out.append(h('h3',null,'Your Notebooks'),r)}
+  {const r=h('div','books');folders.forEach((f,i)=>{const b=btn('📁 '+f+' · '+live.filter(d=>d.folder===f).length,()=>go2('f:'+f));b.style.borderBottomColor=['#a080f8','#6c9cff','#86d993','#f5c46b'][i%4];r.append(b)});if(!folders.length)r.append(btn('📁 + New folder',()=>alert('Tap ⋮ on a note, then Move to folder.')));out.append(h('h3',null,'Your Notebooks'),r)}
   const rec=[...live].sort((a,b)=>(b.used||b.id)-(a.used||a.id));grid('Recent',rec.slice(0,all?12:3));
   if(rec.length>3)out.append(btn(all?'Show less':'Show more',()=>{all=!all;list()},'wide'));
  }
@@ -54,11 +54,11 @@ function pickImage(isNew){const f=$('#img');f.onchange=()=>{const file=f.files[0
   if(isNew)create({name:file.name,type:'blank',count:1,strokes:[[mk(...A4)]]});else place2(p=>[mk(p.w,p.h)])};im.src=u};f.click()}
 function addTable(){const r=+prompt('Number of rows',3),c=+prompt('Number of columns',3);if(!(r>0&&c>0&&r<=30&&c<=12))return;
  place2(p=>{const W=p.w*.8,x=p.w*.1,y=60,H=r*28,L=(a,b)=>({c:'#222222',w:1,k:'pen',p:[a,b]});return[...Array.from({length:r+1},(_,i)=>L([x,y+i*28],[x+W,y+i*28])),...Array.from({length:c+1},(_,i)=>L([x+i*W/c,y],[x+i*W/c,y+H]))]})}
-const bar=$('#tools .pill'),more=h('details'),mm=h('div','menu');
+const leftBar=$('#tools .pill'),more=h('details'),mm=h('div','menu');
 more.append(h('summary',null,'⋮'),mm);const act=(t,f)=>mm.append(btn(t,()=>{more.open=false;f()}));
 act('Add image',()=>pickImage());act('Add table',addTable);act('Dark reading mode',()=>darkPage(!ls('dp')));act('Page strip',()=>{const s=$('#strip');s.hidden=!s.hidden;strip()});
-bar.append(more);$('#tools .pill:last-child').append(btn('🖼️',()=>pickImage()));
-const st=h('div');st.id='strip';st.hidden=true;document.body.append(st);
+leftBar.append(more);$('#tools .pill:last-child').append(btn('🖼️',()=>pickImage()));
+const st=h('div');st.id='strip';st.hidden=true;new MutationObserver(()=>{st.hidden=$('#tools').hidden;if(!st.hidden)setTimeout(strip,700)}).observe($('#tools'),{attributes:true,attributeFilter:['hidden']});document.body.append(st);
 function strip(){if(st.hidden)return;st.textContent='';const now=current(),from=Math.max(0,now-30);
  for(let i=from;i<Math.min(pages.length,now+31);i++){const b=btn('',()=>{go(i);st.querySelector('.on')?.classList.remove('on');b.classList.add('on')},i===now?'on':'');b.append(String(i+1));st.append(b);if(pdf)preview(b,i)}
  st.querySelector('.on')?.scrollIntoView({inline:'center'})}

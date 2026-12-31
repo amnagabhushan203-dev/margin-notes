@@ -22,3 +22,11 @@ button.on,.side button.on{background:var(--accent);color:#fff}
 #strip button{flex:none;width:64px;font-size:11px;padding:4px}#strip canvas{display:block;width:100%}
 #tools .menu{left:0;right:auto}.menu button{color:var(--fg)}
 .content h2{margin:18px 0}summary{color:var(--accent)}
+
+:root{--bg:#100f14;--card:#1c1b22;--fg:#f4f2fa;--glass:#25232ff7;--accent:#a080f8}
+:root[data-theme=dark]{--glass:#25232ff7}:root[data-theme=light]{--glass:#fffffffa}
+.pill,.tab,#tools button,#tools select{color:var(--fg)}
+.grid{grid-template-columns:repeat(auto-fill,120px)}.row{width:120px}.open img,.cover{width:100%;height:140px}
+#quick button{white-space:pre-line;line-height:2;padding:12px 4px}
+.books button{width:130px;text-align:left;background:linear-gradient(160deg,#a080f844,var(--card))}
+#viewer{padding-bottom:120px}#strip canvas{height:70px;object-fit:contain}[hidden]{display:none!important}
